@@ -1,8 +1,10 @@
 # 超星富文本答题框兼容助手（OCS）
 
-**[点击安装或更新油猴脚本 1.0.0](https://raw.githubusercontent.com/EndeeerMan/cx-editor-helper/main/cx-editor-helper.user.js)** · [查看源码](cx-editor-helper.user.js) · [MIT License](LICENSE)
+**[点击安装或更新油猴脚本 1.0.1](https://raw.githubusercontent.com/EndeeerMan/cx-editor-helper/main/cx-editor-helper.user.js)** · [查看源码](cx-editor-helper.user.js) · [MIT License](LICENSE)
 
 配合 OCS 5.9.0 使用，修复超星学习通部分计算题、简答题有搜索结果却显示“无法填入”的问题。助手不请求题库或模型，不修改 OCS 的代码和设置，也不点击保存或提交。
+
+1.0.1 修复了页面复制题目后接收框失效的问题。同一题同时包含 UEditor 内嵌框和独立可编辑区域时，助手会跳过该题，避免覆盖草稿。
 
 ## 安装和使用
 

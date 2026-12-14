@@ -152,6 +152,33 @@ test('重新渲染题目后无重复选项，原生支持出现时撤下兼容�
     assert.equal(await page.locator('#q [data-cx-ocs-editor]').count(), 0);
 });
 
+test('复制已回填的题目再渲染时，接收框重新绑定且不继承旧状态', async t => {
+    const page = await fixture(t, markup('q', 7, '计算题', editor('q')));
+    await ready(page, 'q');
+    await replay(page, 'q', ['旧内容']);
+    await page.evaluate(script);
+    await page.locator('#q').evaluate(root => root.replaceWith(root.cloneNode(true)));
+    await ready(page, 'q');
+    const box = page.locator('#q [data-cx-ocs-editor]');
+    assert.equal(await box.count(), 1);
+    assert.equal(await box.getAttribute('data-cx-ocs-editor'), '');
+    await replay(page, 'q', ['新内容']);
+    const result = await read(page, 'q');
+    assert.equal(result.text, '新内容');
+    assert.equal(result.form, result.html);
+    assert.equal(result.times, 1);
+});
+
+test('同题混合 iframe 和独立可编辑区域时，两个草稿都保留', async t => {
+    const html = editor('q') + '<div contenteditable="true">草稿乙</div>';
+    const page = await fixture(t, markup('q', 7, '计算题', html));
+    await ready(page, 'q');
+    await page.evaluate(() => UE.instants.q.setContent('<p>草稿甲</p>'));
+    assert.equal((await replay(page, 'q', ['不应回填'])).finish, false);
+    assert.equal((await read(page, 'q')).text, '草稿甲');
+    assert.equal(await page.locator('#q [contenteditable]').textContent(), '草稿乙');
+});
+
 test('普通作业缺失选项时的 .eidtDiv 写入路径', async t => {
     const save = '<button type="button" onclick="saveQuestion()">保存</button>';
     const page = await fixture(t, markup('work', 4, '简答题', editor('work') + save).replace('TiMu', 'questionLi'),

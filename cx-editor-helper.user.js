@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         超星富文本答题框兼容助手（OCS）
 // @namespace    local.ocs-analysis.cx-editor
-// @version      1.0.0
+// @version      1.0.1
 // @license      MIT
 // @description  让 OCS 识别超星计算题、简答题的富文本答题框。只同步回填，不发请求，不操作保存或提交按钮。
 // @match        https://*.chaoxing.com/*work/doHomeWorkNew*
@@ -49,6 +49,11 @@ SOFTWARE.
     const bridge = '[' + marker + ']';
     const state = new WeakMap();
 
+    // 同一文档仅由一个脚本实例维护接收框，避免隔离环境间重复安装。
+    const probe = 'cx-ocs-editor-probe';
+    if (!document.dispatchEvent(new Event(probe, { cancelable: true }))) return;
+    document.addEventListener(probe, event => event.preventDefault());
+
     function targetType(root) {
         const type = root.querySelector('input[id^="answertype"]')?.value;
         const title = root.querySelector('.Zy_TItle, .mark_name, h3')?.textContent?.trim().slice(0, 45) || '';
@@ -66,7 +71,9 @@ SOFTWARE.
     function findEditor(root) {
         // 只使用题目内的 UEditor，不按 instants 中的顺序或题号猜测。
         const frames = own(root, '.edui-editor-iframeholder iframe, iframe[id^="ueditor_"], iframe.edui-editor-iframe');
-        if (frames.length > 1) return null;
+        const editable = own(root, '[contenteditable="true"]').filter(el =>
+            !el.closest('.Zy_TItle, .mark_name, .edui-editor-toolbarbox, .InpDIV'));
+        if (frames.length + editable.length > 1) return null;
         const areas = own(root, 'textarea').filter(el => !el.disabled && !el.readOnly);
         const fields = areas.filter(el => /^(?:answer|editor|ueditor)/i.test(el.name || el.id));
         const field = fields.length === 1 ? fields[0] : null;
@@ -77,8 +84,6 @@ SOFTWARE.
                 (u.iframe === frame || (body && u.body === body)));
             return { frame, body, ue, field };
         }
-        const editable = own(root, '[contenteditable="true"]').filter(el =>
-            !el.closest('.Zy_TItle, .mark_name, .edui-editor-toolbarbox, .InpDIV'));
         if (editable.length === 1) return { body: editable[0], field };
         // UEditor 加载前可能仅存在容器。此时先补足 OCS 的选项，等编辑器就绪再写。
         if (own(root, '.edui-editor, script[type="text/plain"][id^="answer"]').length ||
@@ -134,6 +139,10 @@ SOFTWARE.
     function install(root) {
         if (!root.isConnected) return remove(root);
         const previous = state.get(root);
+        // 题目复制、重绘会保留接收框的标记，却不会复制监听器和轮询计时器。
+        for (const box of root.querySelectorAll(':scope > ' + bridge)) {
+            if (box !== previous?.box) box.remove();
+        }
         const key = root.querySelector('input[id^="answertype"]')?.id;
         if (!targetType(root) || own(root, options).length || own(root, '.blankItemDiv').length ||
             !findEditor(root)) return remove(root);
